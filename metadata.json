@@ -1,0 +1,8 @@
+{
+  "name": "SPENDLY",
+  "description": "A premium, ultra-realistic glassmorphism finance dashboard with real-time light effects and elegant animations.",
+  "requestFramePermissions": [
+    "camera",
+    "microphone"
+  ]
+}

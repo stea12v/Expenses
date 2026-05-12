@@ -1,0 +1,127 @@
+{
+  "entities": {
+    "User": {
+      "title": "User",
+      "description": "User profile and global settings",
+      "type": "object",
+      "properties": {
+        "uid": { "type": "string" },
+        "email": { "type": "string" },
+        "settings": {
+          "type": "object",
+          "properties": {
+            "currency": { "type": "string", "enum": ["SAR", "SYP", "USD"] },
+            "theme": { "type": "string", "enum": ["light", "dark"] },
+            "language": { "type": "string" },
+            "balanceMode": { "type": "string", "enum": ["monthly", "weekly", "yearly", "open"] },
+            "isBalanceSystemEnabled": { "type": "boolean" },
+            "savingsGoalEnabled": { "type": "boolean" },
+            "savingsTarget": { "type": "number" },
+            "savingsMode": { "type": "string", "enum": ["monthly", "weekly", "yearly"] },
+            "activeAccountId": { "type": "string" }
+          }
+        }
+      },
+      "required": ["uid", "email"]
+    },
+    "Account": {
+      "title": "Account",
+      "description": "Financial account (e.g., Bank, Cash)",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "name": { "type": "string" },
+        "initialBalance": { "type": "number" },
+        "lastDigits": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "isBalanceSystemEnabled": { "type": "boolean" },
+        "balanceMode": { "type": "string", "enum": ["monthly", "weekly", "yearly", "open"] }
+      },
+      "required": ["id", "userId", "name", "initialBalance"]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Individual transaction",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "accountId": { "type": "string" },
+        "name": { "type": "string" },
+        "amount": { "type": "number" },
+        "date": { "type": "string", "format": "date-time" },
+        "category": { "type": "string" },
+        "spaceId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "accountId", "name", "amount", "date", "category"]
+    },
+    "Post": {
+      "title": "Post",
+      "description": "Community post",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userPhoto": { "type": "string" },
+        "content": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "likes": { "type": "number" },
+        "commentsCount": { "type": "number" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "hasAIImage": { "type": "boolean" }
+      },
+      "required": ["id", "userId", "userName", "content", "createdAt"]
+    },
+    "Story": {
+      "title": "Story",
+      "description": "User story",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "userName": { "type": "string" },
+        "userPhoto": { "type": "string" },
+        "imageUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "expiresAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["id", "userId", "userName", "imageUrl", "createdAt", "expiresAt"]
+    },
+    "Notification": {
+      "title": "Notification",
+      "description": "User notification",
+      "type": "object",
+      "properties": {
+        "id": { "type": "string" },
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "message": { "type": "string" },
+        "time": { "type": "string", "format": "date-time" },
+        "type": { "type": "string", "enum": ["info", "warning", "success"] },
+        "read": { "type": "boolean" }
+      },
+      "required": ["id", "userId", "title", "message", "time", "type", "read"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "User",
+      "description": "User profile and settings"
+    },
+    "/users/{userId}/accounts/{accountId}": {
+      "schema": "Account",
+      "description": "User financial accounts"
+    },
+    "/users/{userId}/accounts/{accountId}/expenses/{expenseId}": {
+      "schema": "Expense",
+      "description": "User transactions"
+    },
+    "/users/{userId}/notifications/{notificationId}": {
+      "schema": "Notification",
+      "description": "User notifications"
+    }
+  }
+}

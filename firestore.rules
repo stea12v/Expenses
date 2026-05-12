@@ -1,0 +1,194 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId}
+    // Fields:
+    //   - uid: string (required)
+    //   - email: string (required)
+    //   - settings: map (optional)
+    //
+    // Subcollection: users/{userId}/settings
+    // Document ID: global
+    // Fields: map of settings
+    //
+    // Subcollection: users/{userId}/accounts
+    // Document ID: {accountId}
+    // Fields:
+    //   - id: string (required)
+    //   - userId: string (required)
+    //   - name: string (required)
+    //   - initialBalance: number (required)
+    //   - lastDigits: string (optional)
+    //   - createdAt: string (date-time)
+    //
+    // Subcollection: users/{userId}/accounts/{accountId}/expenses
+    // Document ID: {expenseId}
+    // Fields:
+    //   - id: string (required)
+    //   - userId: string (required)
+    //   - accountId: string (required)
+    //   - name: string (required)
+    //   - amount: number (required)
+    //   - date: string (date-time)
+    //   - category: string (required)
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "sarminimoustafa0@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+
+    function isValidDateString(dateStr) {
+      return dateStr is string && dateStr.matches("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}.*Z?$");
+    }
+
+    function hasOnlyAllowedFields(allowedFields) {
+      return request.resource.data.diff(resource.data).affectedKeys().hasOnly(allowedFields);
+    }
+
+    // ===============================================================
+    // Domain Validators
+    // ===============================================================
+
+    function isValidUser(data) {
+      return data.keys().hasAll(['uid', 'email']) &&
+             data.uid is string && data.uid.size() > 0 && data.uid.size() < 128 &&
+             isValidEmail(data.email) &&
+             (!('settings' in data) || (data.settings is map && data.settings.size() < 50));
+    }
+
+    function isValidAccount(data) {
+      return data.keys().hasAll(['id', 'userId', 'name', 'initialBalance']) &&
+             data.id is string && data.id.size() > 0 && data.id.size() < 128 &&
+             data.userId == request.auth.uid &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 100 &&
+             data.initialBalance is number && data.initialBalance >= -1000000000 && data.initialBalance <= 1000000000 &&
+             (!('lastDigits' in data) || (data.lastDigits is string && data.lastDigits.size() <= 10)) &&
+             (!('createdAt' in data) || isValidDateString(data.createdAt));
+    }
+
+    function isValidExpense(data) {
+      return data.keys().hasAll(['id', 'userId', 'accountId', 'name', 'amount', 'date', 'category']) &&
+             data.id is string && data.id.size() > 0 && data.id.size() < 128 &&
+             data.userId == request.auth.uid &&
+             data.accountId is string && data.accountId.size() > 0 && data.accountId.size() < 128 &&
+             data.name is string && data.name.size() > 0 && data.name.size() < 200 &&
+             data.amount is number && data.amount >= -1000000000 && data.amount <= 1000000000 &&
+             isValidDateString(data.date) &&
+             data.category is string && data.category.size() > 0 && data.category.size() < 100;
+    }
+
+    function isValidPost(data) {
+      return data.keys().hasAll(['id', 'userId', 'userName', 'content', 'createdAt']) &&
+             data.userId == request.auth.uid &&
+             data.content is string && data.content.size() > 0 && data.content.size() < 5000 &&
+             data.userName is string && data.userName.size() > 0 &&
+             isValidDateString(data.createdAt) &&
+             (!('likedBy' in data) || data.likedBy is list) &&
+             (!('likes' in data) || data.likes is number) &&
+             (!('commentsCount' in data) || data.commentsCount is number);
+    }
+
+    function isValidStory(data) {
+      return data.keys().hasAll(['id', 'userId', 'userName', 'imageUrl', 'createdAt', 'expiresAt']) &&
+             data.userId == request.auth.uid &&
+             data.imageUrl is string && data.imageUrl.size() > 0 &&
+             isValidDateString(data.createdAt) &&
+             isValidDateString(data.expiresAt) &&
+             (!('likedBy' in data) || data.likedBy is list) &&
+             (!('likes' in data) || data.likes is number);
+    }
+
+    function isValidComment(data) {
+      return data.keys().hasAll(['id', 'postId', 'userId', 'userName', 'content', 'createdAt']) &&
+             data.userId == request.auth.uid &&
+             data.postId is string && data.postId.size() > 0 &&
+             data.content is string && data.content.size() > 0 && data.content.size() < 2000 &&
+             isValidDateString(data.createdAt) &&
+             (!('likedBy' in data) || data.likedBy is list) &&
+             (!('likes' in data) || data.likes is number);
+    }
+
+    function isValidNotification(data) {
+      return data.keys().hasAll(['userId', 'title', 'message', 'time', 'type', 'read']) &&
+             data.userId == request.auth.uid &&
+             data.title is string && data.title.size() > 0 && data.title.size() < 200 &&
+             data.message is string && data.message.size() > 0 && data.message.size() < 1000 &&
+             isValidDateString(data.time) &&
+             data.type in ['info', 'warning', 'success'] &&
+             data.read is bool;
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /test/connection {
+      allow read: if true;
+    }
+
+    match /users/{userId} {
+      allow read: if isOwner(userId) || isAdmin();
+      allow create: if isOwner(userId) && isValidUser(request.resource.data);
+      allow update: if (isOwner(userId) && isValidUser(request.resource.data)) || isAdmin();
+      allow delete: if isAdmin();
+
+      match /notifications/{notificationId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidNotification(request.resource.data);
+        allow update: if (isOwner(userId) && hasOnlyAllowedFields(['read'])) || isAdmin();
+        allow delete: if isOwner(userId) || isAdmin();
+      }
+
+      match /settings/{settingId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow write: if (isOwner(userId) && request.resource.data.size() < 100) || isAdmin();
+      }
+
+      match /accounts/{accountId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow create: if isOwner(userId) && isValidAccount(request.resource.data);
+        allow update: if (isOwner(userId) && isValidAccount(request.resource.data) && 
+                         request.resource.data.userId == resource.data.userId &&
+                         request.resource.data.id == resource.data.id) || isAdmin();
+        allow delete: if isOwner(userId) || isAdmin();
+
+        match /expenses/{expenseId} {
+          allow read: if isOwner(userId) || isAdmin();
+          allow create: if isOwner(userId) && isValidExpense(request.resource.data);
+          allow update: if (isOwner(userId) && isValidExpense(request.resource.data)) || isAdmin();
+          allow delete: if isOwner(userId) || isAdmin();
+        }
+      }
+
+      // Outlier path found in code (buggy but allowed for compatibility)
+      match /expenses/{expenseId} {
+        allow read: if isOwner(userId) || isAdmin();
+        allow write: if (isOwner(userId) && isValidExpense(request.resource.data)) || isAdmin();
+      }
+    }
+  }
+}

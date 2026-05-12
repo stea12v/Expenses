@@ -1,0 +1,51 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=0" />
+    <title>Expenses Tracker</title>
+    <meta name="description" content="Smart AI-powered financial tracking and real-time expense management." />
+    <meta name="theme-color" content="#111827" />
+    <link rel="manifest" href="/manifest.json" />
+    <link rel="icon" type="image/svg+xml" href="/icons/logo.svg" />
+    <link rel="apple-touch-icon" href="/icons/icon-192.png" />
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@400;500;600;700;800;900&family=Space+Grotesk:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&text=0123456789.,+-$%25&display=swap" rel="stylesheet">
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <!-- Google AdSense Script (Replace ca-pub-XXXXXXXXXXXXXXXX with your actual Publisher ID) -->
+    <script async src="https://pagead2.googlesyndication.com/pagead/js/adsbygoogle.js?client=ca-pub-XXXXXXXXXXXXXXXX" crossorigin="anonymous"></script>
+  </head>
+  <body>
+    <div id="root">
+      <!-- Static Splash Screen (Visible before React loads) -->
+      <div id="initial-loader" style="position: fixed; inset: 0; display: flex; align-items: center; justify-content: center; background: black; z-index: 9999; overflow: hidden;">
+        <div style='position: absolute; inset: 0; background-image: url("/Background-login2.jpg"); background-size: cover; background-position: center; opacity: 0.8;'></div>
+        <div style="position: relative; z-index: 10; display: flex; flex-direction: column; align-items: center; gap: 24px;">
+          <img src="/icons/logo.svg" alt="Expenses Tracker" style="width: 80px; height: auto;" />
+          <div style="width: 80px; height: 4px; background: rgba(255,255,255,0.1); border-radius: 99px; overflow: hidden;">
+            <div style="width: 30%; height: 100%; background: #00f0c5; box-shadow: 0 0 10px rgba(0,240,197,0.5);"></div>
+          </div>
+        </div>
+      </div>
+    </div>
+    <script type="module" src="/src/main.tsx"></script>
+    <script>
+      if ('serviceWorker' in navigator) {
+        window.addEventListener('load', () => {
+          navigator.serviceWorker.register('/service-worker.js')
+            .then(reg => console.log('Service Worker registered', reg))
+            .catch(err => console.error('Service Worker registration failed', err));
+        });
+      }
+    </script>
+    <style>
+      /* Hide initial loader once root has children (React mounted) */
+      #root:not(:empty) #initial-loader {
+        display: none !important;
+      }
+    </style>
+  </body>
+</html>
+
