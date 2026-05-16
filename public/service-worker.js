@@ -1,12 +1,11 @@
-const CACHE_NAME = 'expenses-v1';
+const CACHE_NAME = 'expenses-v2';
 const ASSETS_TO_CACHE = [
   '/',
   '/index.html',
   '/manifest.json',
-  '/icons/logo.svg',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/icons/icon-512-maskable.png'
+  '/icons/192x192.png',
+  '/icons/192x192.png',
+  '/icons/512x512.png'
 ];
 
 self.addEventListener('install', (event) => {
@@ -58,7 +57,7 @@ self.addEventListener('fetch', (event) => {
       );
     }).catch(() => {
       if (event.request.destination === 'image') {
-        return caches.match('/icons/logo.svg');
+        return caches.match('/icons/192x192.png');
       }
     })
   );

@@ -734,7 +734,7 @@ export default function App() {
         setLogoBase64(canvas.toDataURL("image/png"));
       }
     };
-    img.src = '/logo.svg';
+    img.src = '/icons/192x192.png';
   }, []);
 
   // Sync Notifications from Firestore
@@ -3587,7 +3587,7 @@ export default function App() {
       {/* App Info */}
       <div className="pt-4 pb-8 flex flex-col items-center justify-center text-center">
         <div className="w-16 h-16 mb-1">
-          <img src="/logo.svg" alt="SPENDLY Logo" className="w-full h-full object-contain" />
+          <img src="/icons/192x192.png" alt="SPENDLY Logo" className="w-full h-full object-contain" />
         </div>
         <p className="text-[10px] font-bold tracking-widest mt-1">{toTitleCase('Version 1.2.0')}</p>
         <p className="text-[10px] mt-4 max-w-[200px]">
@@ -3706,7 +3706,7 @@ export default function App() {
           transition={{ duration: 0.8, ease: "easeOut" }}
           className="relative z-10 flex flex-col items-center gap-6"
         >
-          <img src="/logo.svg" alt="App Logo" className="w-24 h-auto drop-shadow-[0_0_30px_rgba(0,240,197,0.3)]" />
+          <img src="/icons/192x192.png" alt="App Logo" className="w-24 h-auto drop-shadow-[0_0_30px_rgba(0,240,197,0.3)]" />
           
           {/* Progress Bar Container */}
           <div className="w-24 h-1 bg-white/10 rounded-full overflow-hidden">

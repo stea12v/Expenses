@@ -208,7 +208,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'onboarding' }
             <div className="flex flex-col gap-[45px] w-full max-w-xl">
               <div className="flex items-center">
                 <div className="w-14 h-14">
-                  <img src="/logo.svg" alt="SPENDLY Logo" className="w-full h-full object-contain" />
+                  <img src="/icons/192x192.png" alt="SPENDLY Logo" className="w-full h-full object-contain" />
                 </div>
               </div>
 
@@ -385,7 +385,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'onboarding' }
             <div className="premium-glass-card p-4 sm:p-8 !rounded-[24px] border border-white/10 shadow-2xl">
               <div className="flex flex-col items-center mb-4">
                 <div className="w-14 h-14 mb-2">
-                  <img src="/logo.svg" alt="SPENDLY Logo" className="w-full h-full object-contain filter drop-shadow-[0_0_15px_rgba(0,240,197,0.3)]" />
+                  <img src="/icons/192x192.png" alt="SPENDLY Logo" className="w-full h-full object-contain filter drop-shadow-[0_0_15px_rgba(0,240,197,0.3)]" />
                 </div>
                 <h1 className="text-2xl font-bold text-white tracking-tight text-center">
                   {toTitleCase(mode === 'login' ? t('auth.welcomeBack') : t('auth.createAccount'))}

@@ -19,27 +19,23 @@ async function startServer() {
     const pwaFiles = [
       'manifest.json', 
       'service-worker.js', 
-      'icon-192.png', 
-      'icon-512.png', 
-      'icon-512-maskable.png', 
-      'logo.svg'
+      '192x192.png', 
+      '512x512.png', 
+      '192x192.png',
+      'Background-login2.jpg'
     ];
     
-    // Check if the request is for an icon in the /icons folder or root PWA files
-    const isIconPath = req.path.startsWith('/icons/');
     const fileName = path.basename(req.path);
     const isPwaFile = pwaFiles.includes(fileName) || req.path.endsWith('.webmanifest');
 
     if (isPwaFile) {
-      console.log(`[PWA Asset Request] ${req.method} ${req.path}`);
-      
-      const targetFile = fileName === 'manifest.webmanifest' ? 'manifest.json' : fileName;
+      const targetFile = (fileName === 'manifest.webmanifest' || fileName === '') ? 'manifest.json' : fileName;
       
       const searchPaths = [
-        path.join(process.cwd(), 'dist', isIconPath ? 'icons' : '', targetFile),
-        path.join(process.cwd(), 'public', isIconPath ? 'icons' : '', targetFile),
         path.join(process.cwd(), 'dist', targetFile),
-        path.join(process.cwd(), 'public', targetFile)
+        path.join(process.cwd(), 'public', targetFile),
+        path.join(process.cwd(), 'dist', 'icons', targetFile),
+        path.join(process.cwd(), 'public', 'icons', targetFile)
       ];
 
       let foundPath = null;
@@ -51,7 +47,7 @@ async function startServer() {
       }
 
       if (foundPath) {
-        // Set explicit content types to satisfy PWABuilder/Bubblewrap
+        // Set explicit content types
         if (targetFile.endsWith('.json') || targetFile.endsWith('.webmanifest')) {
           res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
         } else if (targetFile.endsWith('.png')) {
@@ -73,9 +69,8 @@ async function startServer() {
 
         return res.status(200).sendFile(foundPath);
       } else {
-        console.warn(`[PWA Asset Missing] ${req.path} not found in search paths`);
-        // If it's a PWA file but missing, avoid SPA fallback
-        return res.status(404).type('text/plain').send('PWA file not found');
+        // Stop SPA fallback for PWA specific requests
+        return res.status(404).type('text/plain').send(`PWA file ${targetFile} not found.`);
       }
     }
     next();
