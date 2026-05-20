@@ -2,7 +2,7 @@
   "name": "Expenses Tracker",
   "short_name": "Expenses",
   "description": "Smart AI-powered financial tracking and real-time expense management.",
-  "id": "com.spendly.app",
+  "id": "com.spendly.tracker",
   "start_url": "/",
   "scope": "/",
   "display": "fullscreen",

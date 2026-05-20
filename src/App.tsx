@@ -684,7 +684,7 @@ export default function App() {
   const [savingsTarget, setSavingsTarget] = useState<number>(0);
   const [savingsMode, setSavingsMode] = useState<'monthly' | 'weekly' | 'yearly'>('monthly');
   const [isDarkMode, setIsDarkMode] = useState(false);
-  const [currency, setCurrency] = useState<CurrencyCode>('SAR');
+  const [currency, setCurrency] = useState<CurrencyCode>('USD');
   const [showSavingsAlert, setShowSavingsAlert] = useState(false);
   const [hasDismissedSavingsAlert, setHasDismissedSavingsAlert] = useState(false);
   const [activeSpace, setActiveSpace] = useState<string | null>(null);
@@ -737,98 +737,13 @@ export default function App() {
     img.src = '/icons/192x192.png';
   }, []);
 
-  // Sync Notifications from Firestore
-  useEffect(() => {
-    if (!user) {
-      setNotifications([]);
-      return;
-    }
-
-    const q = query(
-      collection(db, `users/${user.uid}/notifications`),
-      orderBy('time', 'desc'),
-      limit(20)
-    );
-
-    const unsubscribe = onSnapshot(q, (snapshot) => {
-      const notifs = snapshot.docs.map(doc => ({
-        ...doc.data(),
-        id: doc.id
-      })) as Notification[];
-      setNotifications(notifs);
-
-      // Smart Tip for new users
-      if (notifs.length === 0 && hasFetchedAccounts) {
-        addNotification(
-          'Welcome to Spendly!',
-          'Start by adding a new account or recording your first expense. Use voice commands to add expenses lightning fast.',
-          'success'
-        );
-      }
-    });
-
-    return () => unsubscribe();
-  }, [user?.uid, hasFetchedAccounts]);
-
-  // Daily reminder logic (Revised for 12h and Persistence)
-  useEffect(() => {
-    if (!user || expenses.length === 0) return;
-
-    const lastExpense = expenses.reduce((prev, current) => 
-      (parseISO(prev.date) > parseISO(current.date)) ? prev : current
-    );
-    
-    const now = Date.now();
-    const lastExpenseTime = parseISO(lastExpense.date).getTime();
-    const hoursSinceLast = (now - lastExpenseTime) / (1000 * 60 * 60);
-
-    // Check if we already sent a reminder in the last 12 hours
-    const lastReminder = notifications.find(n => n.title === 'Daily Reminder');
-    const hoursSinceLastReminder = lastReminder ? (now - parseISO(lastReminder.time).getTime()) / (1000 * 60 * 60) : 24;
-
-    if (hoursSinceLast >= 12 && hoursSinceLastReminder >= 12) {
-      addNotification(
-        'Daily Reminder',
-        'You haven\'t recorded any expenses in over 12 hours. Keep your tracking consistent!',
-        'warning'
-      );
-    }
-  }, [expenses.length, notifications.length, user?.uid]);
-
+  // Notifications system is disabled as per user request
   const addNotification = async (title: string, message: string, type: 'info' | 'warning' | 'success' = 'info') => {
-    if (!user) return;
-    
-    // Prevent duplicate unread reminders
-    if (notifications.some(n => n.title === title && !n.read)) return;
-
-    const newNotif = {
-      userId: user.uid,
-      title,
-      message,
-      time: new Date().toISOString(),
-      type,
-      read: false
-    };
-
-    try {
-      await addDoc(collection(db, `users/${user.uid}/notifications`), newNotif);
-    } catch (error) {
-      console.error("Error adding notification:", error);
-    }
+    // Disabled
   };
 
   const markAllAsRead = async () => {
-    if (!user) return;
-    const batch = writeBatch(db);
-    notifications.filter(n => !n.read).forEach(n => {
-      const docRef = doc(db, `users/${user.uid}/notifications`, n.id);
-      batch.update(docRef, { read: true });
-    });
-    try {
-      await batch.commit();
-    } catch (error) {
-      console.error("Error marking all read:", error);
-    }
+    // Disabled
   };
 
   const exportToPDF = () => {
@@ -904,7 +819,8 @@ export default function App() {
 
     doc.save(`spendly-report-${format(new Date(), 'yyyy-MM-dd')}.pdf`);
     setIsExporting(false);
-    addNotification('Export Success', 'Your PDF financial report has been generated successfully.', 'success');
+    setSuccessMessage('Your PDF financial report has been generated successfully.');
+    setTimeout(() => setSuccessMessage(null), 3000);
   };
 
   const exportToCSV = () => {
@@ -924,7 +840,8 @@ export default function App() {
     document.body.removeChild(link);
     
     setIsExporting(false);
-    addNotification('Export Success', 'Your data has been exported to CSV/Excel format.', 'success');
+    setSuccessMessage('Your data has been exported to CSV/Excel format.');
+    setTimeout(() => setSuccessMessage(null), 3000);
   };
 
   const handleImageUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -1043,7 +960,7 @@ export default function App() {
             // Initialize user document if it doesn't exist
             await setDoc(userRef, {
               uid: u.uid,
-              email: u.email,
+              email: u.email || 'guest@example.com',
               displayName: u.displayName || '',
               photoURL: u.photoURL || '',
               lastLogin: new Date().toISOString()
@@ -1485,6 +1402,13 @@ export default function App() {
     if (hasVoicePass) {
       setHasVoicePass(false);
     }
+    
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      setSuccessMessage('Your browser does not support audio recording');
+      setTimeout(() => setSuccessMessage(null), 3000);
+      return;
+    }
+
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       
@@ -1521,14 +1445,19 @@ export default function App() {
       console.error("Error accessing microphone:", err);
       let errorMessage = 'Error accessing microphone';
       
-      if (err.name === 'NotFoundError') {
-        errorMessage = 'Microphone not found';
-      } else if (err.name === 'NotAllowedError') {
-        errorMessage = 'Please allow microphone access';
+      const errorName = err.name || '';
+      const errorMessageStr = err.message || '';
+
+      if (errorName === 'NotFoundError' || errorMessageStr.includes('device not found')) {
+        errorMessage = 'Microphone not found / لم يتم العثور على ميكروفون';
+      } else if (errorName === 'NotAllowedError' || errorName === 'PermissionDeniedError') {
+        errorMessage = 'Please allow microphone access / يرجى السماح بالوصول للميكروفون';
+      } else if (errorName === 'NotReadableError' || errorName === 'TrackStartError') {
+        errorMessage = 'Microphone is already in use / الميكروفون قيد الاستخدام حالياً';
       }
       
       setSuccessMessage(errorMessage);
-      setTimeout(() => setSuccessMessage(null), 3000);
+      setTimeout(() => setSuccessMessage(null), 4000);
     }
   };
 
@@ -2465,6 +2394,8 @@ export default function App() {
             {analyticsSubView === 'heatmap' && renderHeatmapView()}
           </motion.div>
         </AnimatePresence>
+
+        <AdSpace />
       </div>
     );
   };
@@ -2936,9 +2867,9 @@ export default function App() {
       </button>
 
       <label 
-        className="premium-glass-mini flex flex-col items-center justify-center p-4 w-[88px] h-[88px] border-none cursor-pointer outline-none"
+        className="premium-glass-mini flex flex-col items-center justify-center p-4 w-[88px] h-[88px] border-none outline-none opacity-40 cursor-not-allowed pointer-events-none"
       >
-        <input type="file" accept="image/*" onChange={handleScan} className="hidden" />
+        <input type="file" accept="image/*" disabled className="hidden" />
         <div className="noise-layer" />
         <Camera className="w-6 h-6 text-white relative z-10" />
       </label>
@@ -3113,28 +3044,34 @@ export default function App() {
                 </button>
               </div>
               <div className="grid grid-cols-1 gap-3">
-                {expenses.slice(0, 8).map((expense) => (
-                  <Card key={expense.id} className="p-4 rounded-[28px] flex items-center justify-between bg-white/[0.03] border-white/5 hover:border-white/20 transition-all group overflow-hidden">
-                    <div className="flex items-center gap-3">
-                      <div className="w-10 h-10 rounded-2xl icon-3d text-white shrink-0">
-                        {expense.category === 'food' && <Utensils className="w-5 h-5 text-white" />}
-                        {expense.category === 'transport' && <Car className="w-5 h-5 text-white" />}
-                        {expense.category === 'shopping' && <ShoppingBag className="w-5 h-5 text-white" />}
-                        {expense.category === 'bills' && <Receipt className="w-5 h-5 text-white" />}
-                        {expense.category === 'entertainment' && <Film className="w-5 h-5 text-white" />}
-                        {!['food', 'transport', 'shopping', 'bills', 'entertainment'].includes(expense.category) && <Package className="w-5 h-5 text-white" />}
+                {expenses.slice(0, 8).flatMap((expense, index) => {
+                  const items = [
+                    <Card key={expense.id} className="p-4 rounded-[28px] flex items-center justify-between bg-white/[0.03] border-white/5 hover:border-white/20 transition-all group overflow-hidden">
+                      <div className="flex items-center gap-3">
+                        <div className="w-10 h-10 rounded-2xl icon-3d text-white shrink-0">
+                          {expense.category === 'food' && <Utensils className="w-5 h-5 text-white" />}
+                          {expense.category === 'transport' && <Car className="w-5 h-5 text-white" />}
+                          {expense.category === 'shopping' && <ShoppingBag className="w-5 h-5 text-white" />}
+                          {expense.category === 'bills' && <Receipt className="w-5 h-5 text-white" />}
+                          {expense.category === 'entertainment' && <Film className="w-5 h-5 text-white" />}
+                          {!['food', 'transport', 'shopping', 'bills', 'entertainment'].includes(expense.category) && <Package className="w-5 h-5 text-white" />}
+                        </div>
+                        <div className="min-w-0">
+                          <p className="font-bold text-xs truncate leading-tight mb-1">{expense.name || (t(`categories.${expense.category}`) === `categories.${expense.category}` ? expense.category : t(`categories.${expense.category}`))}</p>
+                          <p className="text-[9px] text-[var(--muted-foreground)] font-bold tracking-widest opacity-60 leading-none">{toTitleCase(format(parseISO(expense.date), 'MMM dd'))}</p>
+                        </div>
                       </div>
-                      <div className="min-w-0">
-                        <p className="font-bold text-xs truncate leading-tight mb-1">{expense.name || (t(`categories.${expense.category}`) === `categories.${expense.category}` ? expense.category : t(`categories.${expense.category}`))}</p>
-                        <p className="text-[9px] text-[var(--muted-foreground)] font-bold tracking-widest opacity-60 leading-none">{toTitleCase(format(parseISO(expense.date), 'MMM dd'))}</p>
+                      <div className="text-right">
+                        <p className="font-bold text-sm leading-none mb-1">-{formatCurrency(expense.amount)}</p>
+                        <p className="text-[8px] font-bold tracking-tighter opacity-40">{toTitleCase(t(`currencySymbols.${currency}`))}</p>
                       </div>
-                    </div>
-                    <div className="text-right">
-                      <p className="font-bold text-sm leading-none mb-1">-{formatCurrency(expense.amount)}</p>
-                      <p className="text-[8px] font-bold tracking-tighter opacity-40">{toTitleCase(t(`currencySymbols.${currency}`))}</p>
-                    </div>
-                  </Card>
-                ))}
+                    </Card>
+                  ];
+                  if ((index + 1) % 3 === 0 && index < expenses.slice(0, 8).length - 1) {
+                    items.push(<AdSpace key={`ad-home-${expense.id}`} />);
+                  }
+                  return items;
+                })}
                 {expenses.length === 0 && (
                   <div className="text-center py-12 bg-white/5 rounded-[32px] border border-dashed border-white/10">
                     <Clock className="w-8 h-8 mx-auto mb-2 opacity-20" />
@@ -3494,6 +3431,8 @@ export default function App() {
         </Card>
       </div>
 
+      <AdSpace />
+
       {/* Data & Danger Zone */}
       <div className="space-y-3">
         <h3 className="text-sm font-bold text-white tracking-widest px-2">{toTitleCase(t('dangerZone') || 'Danger Zone')}</h3>
@@ -3726,10 +3665,6 @@ export default function App() {
     return <AuthPage />;
   }
 
-  if (!user.emailVerified) {
-    return <AuthPage initialMode="verify-email" />;
-  }
-
   return (
     <ErrorBoundary>
       <div className="min-h-screen bg-[var(--background)] text-[var(--foreground)] selection:bg-white/20 relative overflow-x-hidden" dir="ltr">
@@ -3810,15 +3745,6 @@ export default function App() {
               >
                 <Search className="w-5 h-5" />
               </button>
-              <button 
-                onClick={() => setIsNotificationsOpen(true)}
-                className="w-10 h-10 rounded-full bg-white/5 flex items-center justify-center text-white/70 hover:text-white hover:bg-white/10 transition-all relative"
-              >
-                <Bell className="w-5 h-5" />
-                {notifications.some(n => !n.read) && (
-                  <span className="absolute top-2.5 right-2.5 w-2 h-2 bg-[#00f0c5] rounded-full shadow-[0_0_8px_rgba(0,240,197,0.8)]" />
-                )}
-              </button>
             </div>
           </div>
         </header>
@@ -3843,67 +3769,6 @@ export default function App() {
       </main>
 
       <AnimatePresence>
-        {isNotificationsOpen && (
-          <div className="fixed inset-0 z-[110] flex items-end sm:items-center justify-center p-4 bg-black/60 backdrop-blur-sm">
-            <motion.div
-              initial={{ opacity: 0, y: 50 }}
-              animate={{ opacity: 1, y: 0 }}
-              exit={{ opacity: 0, scale: 0.95 }}
-              className="w-full max-w-lg bg-[#111] border border-white/10 rounded-[32px] shadow-2xl overflow-hidden flex flex-col max-h-[80vh]"
-            >
-              <div className="p-6 flex items-center justify-between border-b border-white/5">
-                <div className="flex items-center gap-3">
-                  <Bell className="w-5 h-5 text-[#00f0c5]" />
-                  <h3 className="text-lg font-bold">Notifications</h3>
-                </div>
-                <div className="flex items-center gap-4">
-                  <button 
-                    onClick={markAllAsRead} 
-                    className="text-[10px] font-bold uppercase tracking-widest text-[#00f0c5]/70 hover:text-[#00f0c5] transition-colors"
-                  >
-                    Mark all as read
-                  </button>
-                  <button 
-                    onClick={() => setIsNotificationsOpen(false)} 
-                    className="p-2 hover:bg-white/5 rounded-full text-white/40 hover:text-white transition-all"
-                  >
-                    <X className="w-5 h-5" />
-                  </button>
-                </div>
-              </div>
-              <div className="overflow-y-auto custom-scrollbar flex-1 p-4 flex flex-col gap-3">
-                {notifications.map(n => (
-                  <div 
-                    key={n.id} 
-                    className={cn(
-                      "p-4 rounded-3xl border transition-all relative overflow-hidden", 
-                      n.read ? "bg-white/[0.02] border-white/5 opacity-60" : "bg-white/10 border-[#00f0c5]/20 shadow-lg shadow-[#00f0c5]/5"
-                    )}
-                  >
-                    <div className="flex items-center gap-2 mb-1">
-                      {n.type === 'success' && <CheckCircle2 className="w-3 h-3 text-[#00f0c5]" />}
-                      {n.type === 'warning' && <AlertTriangle className="w-3 h-3 text-orange-400" />}
-                      {n.type === 'info' && <Sparkles className="w-3 h-3 text-blue-400" />}
-                      <span className="font-bold text-sm tracking-tight">{n.title}</span>
-                    </div>
-                    <p className="text-xs text-white/70 font-medium leading-relaxed">{n.message}</p>
-                    <div className="flex items-center justify-between mt-3">
-                      <p className="text-[9px] text-white/30 font-bold tracking-widest">{format(parseISO(n.time), 'HH:mm - MMM dd')}</p>
-                      {!n.read && <div className="w-1.5 h-1.5 bg-[#00f0c5] rounded-full" />}
-                    </div>
-                  </div>
-                ))}
-                {notifications.length === 0 && (
-                  <div className="text-center py-20 opacity-20">
-                    <Bell className="w-12 h-12 mx-auto mb-4" />
-                    <p className="font-bold tracking-widest uppercase text-xs">No notifications yet</p>
-                  </div>
-                )}
-              </div>
-            </motion.div>
-          </div>
-        )}
-
         {isSearchOpen && (
           <motion.div
             initial={{ opacity: 0 }}
@@ -4524,9 +4389,9 @@ export default function App() {
 
                 <div className="flex gap-4 pt-4">
                   <div className="flex gap-2 flex-1">
-                    <label className="flex-1">
-                      <input type="file" accept="image/*" className="hidden" onChange={handleScan} />
-                      <div className="w-full h-full py-4 rounded-[32px] bg-white/20 text-white font-bold flex items-center justify-center gap-2 cursor-pointer active:scale-95 transition-all">
+                    <label className="flex-1 opacity-40 cursor-not-allowed pointer-events-none">
+                      <input type="file" accept="image/*" disabled className="hidden" />
+                      <div className="w-full h-full py-4 rounded-[32px] bg-white/20 text-white font-bold flex items-center justify-center gap-2 transition-all">
                         {isScanning ? <Loader2 className="w-5 h-5 animate-spin" /> : <Camera className="w-5 h-5" />}
                       </div>
                     </label>

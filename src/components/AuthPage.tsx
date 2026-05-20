@@ -23,6 +23,7 @@ import {
   signInWithEmailAndPassword, 
   createUserWithEmailAndPassword, 
   updateProfile,
+  signInAnonymously,
   sendEmailVerification
 } from 'firebase/auth';
 import { auth, signInWithGoogle, db } from '../lib/firebase';
@@ -39,7 +40,6 @@ interface AuthPageProps {
 export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'onboarding' }) => {
   const { t } = useTranslation();
   const [mode, setMode] = useState<AuthMode>(initialMode);
-  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [name, setName] = useState('');
   const [isLoading, setIsLoading] = useState(false);
@@ -51,59 +51,67 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'onboarding' }
     setError(null);
 
     try {
+      const formattedName = name.trim().toLowerCase();
+      if (!formattedName) throw new Error("Please enter a username or name");
+      
+      // Generate a valid pseudo-email from the username to bypass Firebase requirements
+      const safeEmailPrefix = encodeURIComponent(formattedName).replace(/%/g, 'x');
+      const fakeEmail = `${safeEmailPrefix}@spendly.app`;
+      
+      // Ensure password is at least 6 characters for Firebase, padding it if necessary
+      const safePassword = password.length >= 6 ? password : password + "spendly";
+
+      let userCredential;
       if (mode === 'signup') {
-        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-        const user = userCredential.user;
-        
-        await updateProfile(user, { displayName: name });
-        
-        // Create user document
-        await setDoc(doc(db, 'users', user.uid), {
-          uid: user.uid,
-          displayName: name,
-          email: user.email,
-          createdAt: serverTimestamp(),
-        });
-        
-        // Send verification email
-        await sendEmailVerification(user);
-        setMode('verify-email');
+        userCredential = await createUserWithEmailAndPassword(auth, fakeEmail, safePassword);
       } else {
-        const userCredential = await signInWithEmailAndPassword(auth, email, password);
-        if (!userCredential.user.emailVerified) {
-          setMode('verify-email');
-        }
+        userCredential = await signInWithEmailAndPassword(auth, fakeEmail, safePassword);
       }
+      
+      const user = userCredential.user;
+      
+      const userDoc = doc(db, 'users', user.uid);
+      await setDoc(userDoc, {
+        uid: user.uid,
+        email: fakeEmail,
+        displayName: name,
+        username: formattedName,
+        isGuest: false,
+        lastLogin: serverTimestamp(),
+      }, { merge: true });
     } catch (err: any) {
       console.error(err);
-      setError(err.message || 'An error occurred during authentication');
+      
+      // Show user-friendly errors
+      if (err.code === 'auth/invalid-credential' || err.code === 'auth/user-not-found' || err.code === 'auth/wrong-password') {
+        setError('Incorrect name or password. / الاسم أو كلمة المرور غير صحيحة.');
+      } else if (err.code === 'auth/email-already-in-use') {
+        setError('This name is already taken. / هذا الاسم مستخدم بالفعل.');
+      } else {
+        setError(err.message || 'An error occurred. / حدث خطأ أثناء التسجيل.');
+      }
     } finally {
       setIsLoading(false);
     }
   };
 
-  const handleGoogleSignIn = async () => {
+  const handleGuestSignIn = async () => {
     setIsLoading(true);
     setError(null);
     try {
-      const userCredential = await signInWithGoogle();
+      const userCredential = await signInAnonymously(auth);
       const user = userCredential.user;
       
-      // Check if it's a new user to create doc
       const userDoc = doc(db, 'users', user.uid);
       await setDoc(userDoc, {
         uid: user.uid,
-        displayName: user.displayName,
-        email: user.email,
+        displayName: 'Guest Profile',
+        email: 'guest@example.com',
+        isGuest: true,
         lastLogin: serverTimestamp(),
       }, { merge: true });
-
-      if (!user.emailVerified) {
-        await sendEmailVerification(user);
-        setMode('verify-email');
-      }
     } catch (err: any) {
-      setError(err.message || 'Google sign-in failed');
+      setError(err.message || 'Guest sign-in failed');
     } finally {
       setIsLoading(false);
     }
@@ -236,13 +244,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'onboarding' }
                     >
                       <span>{'Get started'}</span>
                       <ArrowUpRight className="w-5 h-5 stroke-[2.5]" />
-                    </button>
-
-                    <button 
-                      onClick={handleGoogleSignIn}
-                      className="h-14 w-14 rounded-full border border-white/10 bg-white/5 backdrop-blur-2xl flex items-center justify-center hover:bg-white/10 transition-all active:scale-90 shrink-0"
-                    >
-                      <img src="https://www.gstatic.com/images/branding/googleg/1x/googleg_standard_color_128dp.png" alt="Google" className="w-6 h-6" referrerPolicy="no-referrer" />
                     </button>
                   </div>
 
@@ -398,40 +399,16 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'onboarding' }
               </div>
 
               <form onSubmit={handleSubmit} className="space-y-2">
-                <AnimatePresence mode="wait">
-                  {mode === 'signup' && (
-                    <motion.div
-                      initial={{ opacity: 0, height: 0 }}
-                      animate={{ opacity: 1, height: 'auto' }}
-                      exit={{ opacity: 0, height: 0 }}
-                      className="space-y-1.5"
-                    >
-                      <label className="text-white/60 text-[9px] font-bold tracking-widest ml-2">{toTitleCase(t('auth.fullName'))}</label>
-                      <div className="relative">
-                        <User className="absolute left-4 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-white/20" />
-                        <input
-                          type="text"
-                          required
-                          value={name}
-                          onChange={(e) => setName(e.target.value)}
-                          placeholder="John Doe"
-                          className="w-full bg-white/5 border border-white/10 rounded-[32px] pl-11 pr-4 py-3 text-sm text-white focus:outline-none focus:border-[#00f0c5]/50 transition-all placeholder:text-white/10"
-                        />
-                      </div>
-                    </motion.div>
-                  )}
-                </AnimatePresence>
-
                 <div className="space-y-1.5">
-                  <label className="text-white/60 text-[9px] font-bold tracking-widest ml-2">{toTitleCase(t('auth.email'))}</label>
+                  <label className="text-white/60 text-[9px] font-bold tracking-widest ml-2">{toTitleCase(t('auth.fullName') || "Username")}</label>
                   <div className="relative">
-                    <Mail className="absolute left-4 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-white/20" />
+                    <User className="absolute left-4 top-1/2 -translate-y-1/2 w-3.5 h-3.5 text-white/20" />
                     <input
-                      type="email"
+                      type="text"
                       required
-                      value={email}
-                      onChange={(e) => setEmail(e.target.value)}
-                      placeholder="name@example.com"
+                      value={name}
+                      onChange={(e) => setName(e.target.value)}
+                      placeholder="John Doe"
                       className="w-full bg-white/5 border border-white/10 rounded-[31px] pl-11 pr-4 py-3 text-sm text-white focus:outline-none focus:border-[#00f0c5]/50 transition-all placeholder:text-white/10"
                     />
                   </div>
@@ -489,17 +466,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({ initialMode = 'onboarding' }
               </div>
 
               <button
-                onClick={handleGoogleSignIn}
+                onClick={handleGuestSignIn}
                 disabled={isLoading}
-                className="w-full bg-white/5 border border-white/10 text-white font-bold py-3 rounded-2xl hover:bg-white/10 transition-all active:scale-[0.98] flex items-center justify-center gap-3 text-sm"
+                className="w-full bg-[#00f0c5]/10 border border-[#00f0c5]/30 text-[#00f0c5] font-bold py-3 rounded-[30px] hover:bg-[#00f0c5]/20 transition-all active:scale-[0.98] flex items-center justify-center gap-3 text-sm"
               >
-                <img 
-                  src="https://www.gstatic.com/images/branding/googleg/1x/googleg_standard_color_128dp.png" 
-                  alt="Google" 
-                  className="w-5 h-5"
-                  referrerPolicy="no-referrer"
-                />
-                <span>Google</span>
+                <User className="w-5 h-5" />
+                <span>Continue as Guest</span>
               </button>
 
               <div className="mt-4 text-center">
